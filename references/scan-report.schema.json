@@ -1,0 +1,393 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://cursor-landing.local/references/scan-report.schema.json",
+  "title": "Cursor Landing Scan Report",
+  "description": "Machine-readable Phase 0 scan output (v2). Human authority: SCAN-REPORT-SCHEMA.md.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "stack",
+    "layout",
+    "agent_surfaces_by_host",
+    "legacy_host_signals",
+    "trim_candidates",
+    "proposed_mdc_rules",
+    "conversion_plan",
+    "verify_commands"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "enum": ["2.0", "2.1"],
+      "description": "2.1 adds optional proposed_glossary; 2.0 reports remain valid without it."
+    },
+    "scan_date": {
+      "type": "string",
+      "description": "ISO date when scan ran (optional metadata)."
+    },
+    "stack": { "$ref": "#/$defs/stack" },
+    "layout": { "$ref": "#/$defs/layout" },
+    "agent_surfaces_by_host": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/agent_surface" }
+    },
+    "legacy_host_signals": { "$ref": "#/$defs/legacy_host_signals" },
+    "trim_candidates": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/trim_candidate" }
+    },
+    "proposed_mdc_rules": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/proposed_mdc_rule" }
+    },
+    "conversion_plan": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/conversion_step" }
+    },
+    "verify_commands": { "$ref": "#/$defs/verify_commands" },
+    "risks": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/risk" }
+    },
+    "open_questions": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/open_question" }
+    },
+    "mcp_inventory": { "$ref": "#/$defs/mcp_inventory" },
+    "proposed_glossary": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/proposed_glossary_term" }
+    }
+  },
+  "$defs": {
+    "confidence": {
+      "type": "string",
+      "enum": ["high", "medium", "low"]
+    },
+    "host_id": {
+      "type": "string",
+      "description": "Detected host key (e.g. cursor, claude, codex, mcp)."
+    },
+    "stack": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["detected_languages", "detected_frameworks", "package_managers", "monorepo"],
+      "properties": {
+        "detected_languages": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "detected_frameworks": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "package_managers": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "monorepo": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["value"],
+          "properties": {
+            "value": { "type": "boolean" },
+            "note": { "type": "string" }
+          }
+        }
+      }
+    },
+    "layout": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["workspace_root", "source_roots", "nested_instruction_paths"],
+      "properties": {
+        "workspace_root": { "type": "string" },
+        "source_roots": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "nested_instruction_paths": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    },
+    "agent_surface": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["host_id", "active_surfaces", "confidence"],
+      "properties": {
+        "host_id": { "$ref": "#/$defs/host_id" },
+        "active_surfaces": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "skills_folders": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "legacy_paths": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "confidence": { "$ref": "#/$defs/confidence" }
+      }
+    },
+    "legacy_host_signals": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["inferred_host", "confidence", "evidence_signal_ids"],
+      "properties": {
+        "inferred_host": { "$ref": "#/$defs/host_id" },
+        "confidence": { "$ref": "#/$defs/confidence" },
+        "evidence_signal_ids": {
+          "type": "array",
+          "items": { "type": "string" },
+          "minItems": 1
+        },
+        "co_primary": { "$ref": "#/$defs/host_id" }
+      }
+    },
+    "proposed_glossary_term": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["term", "meaning", "source_paths", "confidence"],
+      "properties": {
+        "term": { "type": "string", "minLength": 1 },
+        "meaning": { "type": "string", "minLength": 1 },
+        "source_paths": {
+          "type": "array",
+          "items": { "type": "string" },
+          "minItems": 1
+        },
+        "confidence": { "$ref": "#/$defs/confidence" },
+        "not_confused_with": { "type": "string" },
+        "aliases": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    },
+    "trim_candidate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["file_path", "type_id", "reason", "suggested_action", "confidence"],
+      "properties": {
+        "file_path": { "type": "string" },
+        "type_id": { "type": "string" },
+        "reason": { "type": "string" },
+        "suggested_action": {
+          "type": "string",
+          "enum": [
+            "emergency_only",
+            "exclude_from_context",
+            "merge_to_agents",
+            "ask_user"
+          ]
+        },
+        "confidence": { "$ref": "#/$defs/confidence" }
+      }
+    },
+    "extract_from_item": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "content_kind"],
+      "properties": {
+        "path": { "type": "string", "minLength": 1 },
+        "section": { "type": "string" },
+        "content_kind": {
+          "type": "string",
+          "enum": [
+            "glossary",
+            "boundaries",
+            "conduct",
+            "safety",
+            "proof",
+            "stack",
+            "workflow",
+            "run_state",
+            "leave_native"
+          ]
+        }
+      }
+    },
+    "proposed_mdc_rule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "filename",
+        "activation",
+        "alwaysApply",
+        "rationale",
+        "source_paths",
+        "status"
+      ],
+      "properties": {
+        "filename": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9._-]+\\.mdc$"
+        },
+        "activation": {
+          "type": "string",
+          "enum": ["always", "glob", "agent_request"]
+        },
+        "alwaysApply": { "type": "boolean" },
+        "globs": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "description": { "type": "string" },
+        "rationale": { "type": "string", "minLength": 1 },
+        "source_paths": {
+          "type": "array",
+          "items": { "type": "string" },
+          "minItems": 1
+        },
+        "external_links": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "status": {
+          "type": "string",
+          "enum": ["write", "merge_existing", "skip_not_found"]
+        },
+        "extract_from": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/extract_from_item" }
+        },
+        "dest_sections": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "conduct",
+              "safety",
+              "boundaries",
+              "proof",
+              "stack",
+              "workflow"
+            ]
+          }
+        },
+        "merge_preview": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": { "activation": { "const": "always" } },
+            "required": ["activation"]
+          },
+          "then": { "properties": { "alwaysApply": { "const": true } } }
+        },
+        {
+          "if": {
+            "properties": { "activation": { "const": "glob" } },
+            "required": ["activation"]
+          },
+          "then": {
+            "required": ["globs"],
+            "properties": { "globs": { "minItems": 1 } }
+          }
+        },
+        {
+          "if": {
+            "properties": { "activation": { "const": "agent_request" } },
+            "required": ["activation"]
+          },
+          "then": { "required": ["description"] }
+        }
+      ]
+    },
+    "conversion_step": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["step", "target_file", "source_paths", "merge_strategy"],
+      "properties": {
+        "step": { "type": "integer", "minimum": 1 },
+        "target_file": { "type": "string" },
+        "source_paths": {
+          "type": "array",
+          "items": { "type": "string" },
+          "minItems": 1
+        },
+        "merge_strategy": {
+          "type": "string",
+          "enum": ["merge", "replace", "leave", "extract_to_mdc"]
+        },
+        "notes": { "type": "string" }
+      }
+    },
+    "verify_commands": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["candidates", "recommended_proof", "source"],
+      "properties": {
+        "candidates": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "recommended_proof": { "type": "string" },
+        "source": { "type": "string" }
+      }
+    },
+    "risk": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["risk_type", "description", "mitigation"],
+      "properties": {
+        "risk_type": {
+          "type": "string",
+          "enum": ["mcp_duplicate", "secret_in_repo", "conflicting_proof"]
+        },
+        "description": { "type": "string" },
+        "mitigation": { "type": "string" }
+      }
+    },
+    "open_question": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["question_id", "description"],
+      "properties": {
+        "question_id": { "type": "string" },
+        "description": { "type": "string" }
+      }
+    },
+    "mcp_inventory": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "config_paths",
+        "server_names",
+        "duplicate_servers",
+        "secrets_flagged",
+        "cursor_landing_default"
+      ],
+      "properties": {
+        "config_paths": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "server_names": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Server names only — never tokens or connection secrets."
+        },
+        "duplicate_servers": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "secrets_flagged": { "type": "boolean" },
+        "cursor_landing_default": {
+          "type": "string",
+          "enum": ["inventory_only", "offer_merge_if_user_asks"]
+        }
+      }
+    }
+  }
+}
